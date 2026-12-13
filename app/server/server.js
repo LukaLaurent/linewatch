@@ -304,6 +304,7 @@ export class App {
     }
     if (p === '/api/uninstall' && m === 'POST') {
       await uninstall(this.paths);
+      this.settings.set({ installed: false, desktopIcon: false, startMenu: false, autostart: false });
       this.json(res, 200, { ok: true });
       setTimeout(() => this.onQuit(), 400);
       return;

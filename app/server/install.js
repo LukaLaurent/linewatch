@@ -172,6 +172,10 @@ export async function uninstall(paths) {
   if (folder) targets.push(folder);
   if (!same(paths.home, paths.install) && same(folder, paths.install)) targets.push(paths.home);
   logf('uninstall: ' + (targets.join(', ') || 'shortcuts only'));
+  if (!targets.some(t => same(t, paths.home))) {
+    const f = path.join(paths.data, 'settings.json');
+    try { const s = JSON.parse(fs.readFileSync(f, 'utf8')); Object.assign(s, { installed: false, desktopIcon: false, startMenu: false, autostart: false }); fs.writeFileSync(f, JSON.stringify(s)); } catch {}
+  }
   if (!targets.length) return;
   const list = targets.map(t => `'${q(t)}'`).join(',');
   await startOutside(`try { Wait-Process -Id ${process.pid} -Timeout 60 } catch { }; Start-Sleep -Milliseconds 800; foreach ($f in @(${list})) { for ($i = 0; $i -lt 12 -and (Test-Path -LiteralPath $f); $i++) { Remove-Item -LiteralPath $f -Recurse -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 } }`);
