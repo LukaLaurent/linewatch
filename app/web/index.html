@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linewatch</title>
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="install hidden" id="install">
+  <div class="ibox">
+    <img class="ilogo" src="/assets/icon.svg" alt="">
+    <h1 data-i18n="ins.title"></h1>
+    <p class="isub" data-i18n="ins.sub"></p>
+    <div class="seg" id="insLang"><button data-v="en">English</button><button data-v="fr">Français</button></div>
+    <div class="ilist">
+        <label class="irow"><span class="ms">desktop_windows</span><span class="rt"><b data-i18n="ins.desktopIcon"></b><span class="hint" data-i18n="ins.desktopIconD"></span></span><span class="switch"><input type="checkbox" data-ins="desktopIcon" checked><span></span></span></label>
+        <label class="irow"><span class="ms">apps</span><span class="rt"><b data-i18n="ins.startMenu"></b><span class="hint" data-i18n="ins.startMenuD"></span></span><span class="switch"><input type="checkbox" data-ins="startMenu" checked><span></span></span></label>
+        <label class="irow"><span class="ms">power_settings_new</span><span class="rt"><b data-i18n="ins.autostart"></b><span class="hint" data-i18n="ins.autostartD"></span></span><span class="switch"><input type="checkbox" data-ins="autostart" checked><span></span></span></label>
+        <label class="irow"><span class="ms">bottom_panel_open</span><span class="rt"><b data-i18n="ins.keepRunning"></b><span class="hint" data-i18n="ins.keepRunningD"></span></span><span class="switch"><input type="checkbox" data-ins="keepRunning" checked><span></span></span></label>
+    </div>
+    <p class="hint" data-i18n="ins.later"></p>
+    <div class="btn-row end">
+      <button class="btn btn-ghost" id="insSkip" data-i18n="ins.skip"></button>
+      <button class="btn btn-primary" id="insGo"><span class="ms">download_done</span><span data-i18n="ins.go"></span></button>
+    </div>
+  </div>
+</div>
+<div class="splash hidden" id="splash">
+  <div class="box">
+    <img src="/assets/icon.svg" alt="">
+    <div class="word">Linewatch</div>
+    <div class="by"><span class="fx" id="splashNova"></span><span data-i18n="about.powered">Powered by Nova</span></div>
+  </div>
+</div>
+
+<div class="app">
+  <header class="bar">
+    <div class="brand"><img src="/assets/icon.svg" alt=""><span class="word">Linewatch</span></div>
+    <nav class="tabs" id="tabs">
+      <button class="tab on" data-view="live"><span class="ms">monitor_heart</span><span class="lbl" data-i18n="tab.live">Live</span></button>
+      <button class="tab" data-view="incidents"><span class="ms">report</span><span class="lbl" data-i18n="tab.incidents">Incidents</span><span class="count hidden" id="incCount"></span></button>
+      <button class="tab" data-view="history"><span class="ms">calendar_month</span><span class="lbl" data-i18n="tab.history">History</span></button>
+      <button class="tab" data-view="journal"><span class="ms">receipt_long</span><span class="lbl" data-i18n="tab.journal">Journal</span></button>
+      <button class="tab" data-view="health"><span class="ms">stethoscope</span><span class="lbl" data-i18n="tab.health">Health</span><span class="count warn hidden" id="healthCount"></span></button>
+      <button class="tab" data-view="settings"><span class="ms">settings</span><span class="lbl" data-i18n="tab.settings">Settings</span></button>
+      <button class="tab" data-view="about"><span class="ms">info</span><span class="lbl" data-i18n="tab.about">About</span></button>
+    </nav>
+    <div class="spacer"></div>
+    <div class="pill" id="statusPill"><i></i><span id="statusText"></span></div>
+  </header>
+
+  <main class="views">
+    <section class="view on" id="view-live">
+      <div class="page">
+        <div class="hero card" id="hero">
+          <div class="hero-top">
+            <div class="hero-icon" id="heroIcon"><span class="ms fill">check_circle</span></div>
+            <div class="hero-t">
+              <h1 id="heroTitle"></h1>
+              <div class="muted" id="heroSub"></div>
+            </div>
+          </div>
+          <div class="chain" id="chain"></div>
+          <div class="open-list" id="openList"></div>
+        </div>
+
+        <div class="tiles" id="tiles"></div>
+
+        <div class="grid-2">
+          <div class="card chart-card span-2">
+            <div class="card-head"><h3 data-i18n="live.latency">Latency</h3><div class="legend" id="latLegend"></div></div>
+            <div class="chart" id="latChart"></div>
+          </div>
+          <div class="card chart-card">
+            <div class="card-head"><h3 data-i18n="live.traffic">Traffic</h3><div class="legend" id="trafLegend"></div></div>
+            <div class="chart sm" id="trafChart"></div>
+          </div>
+          <div class="card chart-card" id="sigCard">
+            <div class="card-head"><h3 data-i18n="live.signal">Wi-Fi signal</h3></div>
+            <div class="chart sm" id="sigChart"></div>
+          </div>
+          <div class="card" id="connCard">
+            <div class="card-head"><h3 data-i18n="live.connection">Connection</h3></div>
+            <dl class="kv" id="connKv"></dl>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3 data-i18n="live.targets">Probes</h3></div>
+            <div class="rows" id="targetRows"></div>
+            <div class="card-head sub"><h3 data-i18n="live.dns">DNS servers</h3></div>
+            <div class="rows" id="dnsRows"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-incidents">
+      <div class="split">
+        <div class="split-list">
+          <div class="list-head">
+            <h2 data-i18n="inc.title">Incidents</h2>
+            <div class="chips" id="incFilters"></div>
+            <label class="check"><span class="switch"><input type="checkbox" id="incSleep"><span></span></span><span data-i18n="inc.showSleep">Show sleep</span></label>
+          </div>
+          <div class="inc-list" id="incList"></div>
+        </div>
+        <div class="split-detail" id="incDetail"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-history">
+      <div class="page">
+        <div class="page-head"><h2 data-i18n="hist.title">History</h2></div>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="hist.days">Last 30 days</h3></div>
+          <div class="days" id="days"></div>
+        </div>
+        <div class="day-head">
+          <button class="btn btn-outline btn-sm btn-icon" id="dayPrev" data-i18n-title="hist.prev"><span class="ms">chevron_left</span></button>
+          <h3 id="dayTitle"></h3>
+          <button class="btn btn-outline btn-sm btn-icon" id="dayNext" data-i18n-title="hist.next"><span class="ms">chevron_right</span></button>
+          <button class="btn btn-ghost btn-sm" id="dayToday" data-i18n="hist.today">Today</button>
+        </div>
+        <div class="tiles" id="dayTiles"></div>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="hist.timeline">24 hours</h3>
+            <div class="legend">
+              <span><i class="sw ok"></i><span data-i18n="hist.legendOk">Online</span></span>
+              <span><i class="sw deg"></i><span data-i18n="hist.legendDeg">Unstable</span></span>
+              <span><i class="sw down"></i><span data-i18n="hist.legendDown">Offline</span></span>
+              <span><i class="sw none"></i><span data-i18n="hist.legendNone">Not watched</span></span>
+            </div>
+          </div>
+          <div class="strip" id="dayStrip"></div>
+          <div class="strip-axis" id="dayAxis"></div>
+        </div>
+        <div class="grid-2">
+          <div class="card chart-card span-2"><div class="card-head"><h3 data-i18n="hist.latency">Latency</h3><div class="legend" id="dayLatLegend"></div></div><div class="chart" id="dayLat"></div></div>
+          <div class="card chart-card span-2"><div class="card-head"><h3 data-i18n="hist.traffic">Traffic</h3><div class="legend" id="dayTrafLegend"></div></div><div class="chart sm" id="dayTraf"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="inc.title">Incidents</h3></div>
+          <div class="inc-mini" id="dayInc"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-journal">
+      <div class="page">
+        <div class="page-head"><h2 data-i18n="jr.title">Journal</h2><div class="grow"></div>
+          <div class="search"><span class="ms">search</span><input class="input" id="jrSearch" data-i18n-ph="jr.search"></div>
+        </div>
+        <div class="chips" id="jrFilters"></div>
+        <div class="journal" id="jrList"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-health">
+      <div class="page">
+        <div class="page-head"><div><h2 data-i18n="hc.title">Health</h2><p class="muted" data-i18n="hc.sub"></p></div><div class="grow"></div>
+          <button class="btn btn-outline btn-sm" id="hcRefresh"><span class="ms">refresh</span><span data-i18n="hc.refresh">Check again</span></button>
+        </div>
+        <div class="hc-sum" id="hcSum"></div>
+        <div id="hcCable"></div>
+        <div class="card">
+          <div class="card-head"><h3 data-i18n="hc.checks">Checks</h3></div>
+          <div class="checks" id="hcChecks"></div>
+        </div>
+        <h3 class="sect-title" data-i18n="hc.adapters">Network cards</h3>
+        <div class="cards" id="hcAdapters"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-settings">
+      <div class="page narrow">
+        <div class="page-head"><h2 data-i18n="set.title">Settings</h2></div>
+        <div class="card set">
+          <h3 data-i18n="set.general">General</h3>
+          <div class="row"><div class="rt"><b data-i18n="set.language">Language</b></div>
+            <div class="seg" id="segLang"><button data-v="en">English</button><button data-v="fr">Français</button></div></div>
+          <div class="row"><div class="rt"><b data-i18n="set.theme">Theme</b></div>
+            <div class="seg" id="segTheme"><button data-v="light"><span class="ms">light_mode</span><span data-i18n="set.light">Light</span></button><button data-v="system"><span class="ms">contrast</span><span data-i18n="set.system">System</span></button><button data-v="dark"><span class="ms">dark_mode</span><span data-i18n="set.dark">Dark</span></button></div></div>
+        </div>
+        <div class="card set">
+          <h3 data-i18n="set.behaviour">Behaviour</h3>
+          <div class="row"><div class="rt"><b data-i18n="set.keepRunning"></b><span class="hint" data-i18n="set.keepRunningD"></span></div><label class="switch"><input type="checkbox" data-set="keepRunning"><span></span></label></div>
+          <div class="row"><div class="rt"><b data-i18n="set.autostart"></b><span class="hint" data-i18n="set.autostartD"></span></div><label class="switch"><input type="checkbox" data-set="autostart"><span></span></label></div>
+          <div class="row"><div class="rt"><b data-i18n="set.desktopIcon"></b><span class="hint" data-i18n="set.desktopIconD"></span></div><label class="switch"><input type="checkbox" data-set="desktopIcon"><span></span></label></div>
+          <div class="row"><div class="rt"><b data-i18n="set.startMenu"></b><span class="hint" data-i18n="set.startMenuD"></span></div><label class="switch"><input type="checkbox" data-set="startMenu"><span></span></label></div>
+          <div class="row"><div class="rt"><b data-i18n="set.notify"></b><span class="hint" data-i18n="set.notifyD"></span></div><label class="switch"><input type="checkbox" data-set="notify"><span></span></label></div>
+          <div class="row"><div class="rt"><b data-i18n="set.publicIp"></b><span class="hint" data-i18n="set.publicIpD"></span></div><label class="switch"><input type="checkbox" data-set="publicIp"><span></span></label></div>
+          <div class="row"><div class="rt"><b data-i18n="set.trace"></b><span class="hint" data-i18n="set.traceD"></span></div><label class="switch"><input type="checkbox" data-set="traceOnOutage"><span></span></label></div>
+          <div class="row"><div class="rt"><b data-i18n="set.splash"></b><span class="hint" data-i18n="set.splashD"></span></div><label class="switch"><input type="checkbox" data-set="showSplash"><span></span></label></div>
+        </div>
+        <div class="card set">
+          <h3 data-i18n="set.detect">When to raise an incident</h3>
+          <div class="row"><div class="rt"><b data-i18n="set.outage"></b></div><div class="num"><input class="input" type="number" min="1" max="60" data-num="outageSeconds"><span data-i18n="set.outageUnit"></span></div></div>
+          <div class="row"><div class="rt"><b data-i18n="set.loss"></b></div><div class="num"><input class="input" type="number" min="1" max="50" data-num="lossPercent"><span data-i18n="set.lossUnit"></span></div></div>
+          <div class="row"><div class="rt"><b data-i18n="set.latency"></b></div><div class="num"><input class="input" type="number" min="20" max="2000" data-num="latencyMs"><span data-i18n="set.latencyUnit"></span></div></div>
+          <div class="row"><div class="rt"><b data-i18n="set.keep"></b></div><div class="num"><input class="input" type="number" min="3" max="365" data-num="keepDays"><span data-i18n="set.keepUnit"></span></div></div>
+        </div>
+        <div class="card set">
+          <h3 data-i18n="set.probes">What Linewatch tests</h3>
+          <div class="field"><label data-i18n="set.targets"></label><textarea class="input area mono" id="setTargets" rows="4" spellcheck="false"></textarea><span class="hint" data-i18n="set.targetsHint"></span></div>
+          <div class="field"><label data-i18n="set.dnsNames"></label><textarea class="input area mono" id="setDns" rows="3" spellcheck="false"></textarea><span class="hint" data-i18n="set.dnsHint"></span></div>
+          <div class="actions"><button class="btn btn-primary btn-sm" id="saveLists"><span class="ms">save</span><span data-i18n="set.save">Save</span></button></div>
+        </div>
+        <div class="card set">
+          <h3 data-i18n="set.data">Data</h3>
+          <div class="row"><div class="rt"><b data-i18n="set.export"></b><span class="hint" data-i18n="set.exportD"></span></div>
+            <select class="select sel-sm" id="expDays"><option value="7" data-i18n="set.days7"></option><option value="30" data-i18n="set.days30"></option><option value="90" data-i18n="set.days90"></option></select></div>
+          <div class="btn-row">
+            <button class="btn btn-secondary btn-sm" data-exp="html"><span class="ms">description</span><span data-i18n="set.report">Report</span></button>
+            <button class="btn btn-outline btn-sm" data-exp="csv"><span class="ms">table_view</span><span data-i18n="set.csv">CSV</span></button>
+            <button class="btn btn-outline btn-sm" data-exp="json"><span class="ms">data_object</span><span data-i18n="set.json">JSON</span></button>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-outline btn-sm" id="openData"><span class="ms">folder_open</span><span data-i18n="set.openData">Data folder</span></button>
+            <button class="btn btn-outline btn-sm" id="openLogs"><span class="ms">article</span><span data-i18n="set.openLogs">Logs folder</span></button>
+            <button class="btn btn-danger btn-sm" id="clearAll"><span class="ms">delete_sweep</span><span data-i18n="set.clear">Clear history</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-about">
+      <div class="page narrow">
+        <div class="about card">
+          <img src="/assets/icon.svg" alt="" class="about-icon">
+          <h2>Linewatch</h2>
+          <p class="muted" data-i18n="about.text"></p>
+          <div class="facts"><span class="tag mono" id="aboutVersion"></span></div>
+          <div class="what">
+            <b data-i18n="about.what"></b>
+            <ul>
+              <li><span class="ms">router</span><span data-i18n="about.w1"></span></li>
+              <li><span class="ms">dns</span><span data-i18n="about.w2"></span></li>
+              <li><span class="ms">cable</span><span data-i18n="about.w3"></span></li>
+              <li><span class="ms">receipt_long</span><span data-i18n="about.w4"></span></li>
+            </ul>
+          </div>
+          <div class="credit" data-i18n="about.by">Made by NovaFox</div>
+          <div class="nova"><span class="fx" id="aboutNova"></span><span data-i18n="about.powered">Powered by Nova</span></div>
+          <button class="btn btn-ghost btn-sm" id="quitBtn"><span class="ms">power_settings_new</span><span data-i18n="about.quit">Quit Linewatch</span></button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="modal hidden" id="modal"><div class="modal-box"><div class="modal-fox" id="modalNova"></div><p id="modalText"></p><div class="btn-row end"><button class="btn btn-ghost btn-sm" id="modalNo" data-i18n="btn.cancel">Cancel</button><button class="btn btn-primary btn-sm" id="modalYes" data-i18n="btn.confirm">Confirm</button></div></div></div>
+<div class="tip hidden" id="tip"></div>
+
+<script src="/js/i18n.js"></script>
+<script src="/js/nova.js"></script>
+<script src="/js/charts.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>
