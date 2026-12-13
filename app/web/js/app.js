@@ -791,6 +791,7 @@ function connect() {
   };
   es.onerror = () => {
     es.close();
+    if (S.moving) return;
     $('statusPill').className = 'pill';
     $('statusText').textContent = t('err.offline');
     setTimeout(connect, 3000);
@@ -814,6 +815,7 @@ function bind() {
   $('incSleep').addEventListener('change', renderIncidents);
   $('jrFilters').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { S.jrFilter = c.dataset.g; S.jrLimit = 200; renderJournal(); } });
   $('jrList').addEventListener('click', e => { const c = e.target.closest('small.clamp'); if (c) c.classList.toggle('open'); });
+  $('btnUninstall').onclick = uninstallApp;
   $('jrSearch').addEventListener('input', () => { S.jrLimit = 200; renderJournal(); });
   $('dayPrev').onclick = () => { const d = new Date(S.day + 'T12:00:00'); d.setDate(d.getDate() - 1); loadDay(dayKey(d.getTime())); };
   $('dayNext').onclick = () => { const d = new Date(S.day + 'T12:00:00'); d.setDate(d.getDate() + 1); if (dayKey(d.getTime()) <= dayKey(Date.now())) loadDay(dayKey(d.getTime())); };
@@ -878,35 +880,83 @@ async function boot() {
   api('/api/health').then(h => { S.health = h; renderHealth(); }).catch(() => {});
 }
 
-function showInstall() {
+async function showInstall() {
   const box = $('install');
-  const lang = () => { for (const b of $('insLang').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === S.settings.language); };
-  lang();
+  let inf = { fromInstall: false, defaultTarget: '', installed: '' };
+  try { inf = await api('/api/install'); } catch {}
+  let mode = inf.fromInstall ? 'here' : 'copy';
+  let target = inf.installed || inf.defaultTarget;
+  const paint = () => {
+    for (const b of $('insLang').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === S.settings.language);
+    $('insOpts').hidden = inf.fromInstall;
+    for (const o of $('insOpts').querySelectorAll('.iopt')) {
+      const on = o.dataset.mode === mode;
+      o.classList.toggle('on', on);
+      o.querySelector('.rd').textContent = on ? 'radio_button_checked' : 'radio_button_unchecked';
+    }
+    const upd = inf.installed && target.toLowerCase() === inf.installed.toLowerCase();
+    $('insOpts').querySelector('[data-mode=copy] b').textContent = t(upd ? 'ins.update' : 'ins.copy');
+    $('insCopyD').textContent = t(upd ? 'ins.updateD' : 'ins.copyD');
+    $('insPath').textContent = target;
+    $('insPath').title = target;
+  };
+  paint();
   $('insLang').onclick = async e => {
     const b = e.target.closest('button');
     if (!b) return;
     await saveSettings({ language: b.dataset.v }, true);
-    lang();
+    paint();
   };
-  const finish = async patch => {
-    $('insGo').disabled = $('insSkip').disabled = true;
-    let failed = false;
-    try { S.settings = await api('/api/settings', { method: 'POST', body: Object.assign({ installed: true }, patch) }); }
-    catch (err) {
-      failed = true;
-      if (err.body && err.body.settings) S.settings = err.body.settings;
+  $('insOpts').onclick = async e => {
+    if (e.target.closest('#insPick')) {
+      e.stopPropagation();
+      try {
+        const r = await api('/api/install/pick', { method: 'POST', body: { start: target } });
+        if (r.path) target = r.path;
+      } catch {}
+      mode = 'copy';
+      paint();
+      return;
     }
+    const o = e.target.closest('.iopt');
+    if (o) { mode = o.dataset.mode; paint(); }
+  };
+  $('insPick').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('insPick').click(); } };
+  const busy = on => { $('insGo').disabled = $('insSkip').disabled = on; };
+  $('insGo').onclick = async () => {
+    const body = { mode, target };
+    for (const el of box.querySelectorAll('[data-ins]')) body[el.dataset.ins] = el.checked;
+    busy(true);
+    let r;
+    try { r = await api('/api/install', { method: 'POST', body }); }
+    catch (err) { busy(false); toast(t(err.message === 'same-folder' ? 'ins.errSame' : 'ins.err'), false); return; }
+    if (r.moved) {
+      S.moving = true;
+      $('insMain').hidden = true;
+      $('insMovingD').textContent = t('ins.movingD', { p: r.target });
+      $('insMoving').hidden = false;
+      setTimeout(() => { try { window.close(); } catch {} }, 2500);
+      return;
+    }
+    if (r.settings) S.settings = r.settings;
     renderSettings();
     box.classList.add('hidden');
-    if (patch.desktopIcon !== undefined) toast(t(failed ? 'ins.fail' : 'ins.done'), failed ? false : undefined);
+    toast(t(r.failed && r.failed.length ? 'ins.fail' : 'ins.done'), r.failed && r.failed.length ? false : undefined);
   };
-  $('insGo').onclick = () => {
-    const patch = {};
-    for (const el of box.querySelectorAll('[data-ins]')) patch[el.dataset.ins] = el.checked;
-    finish(patch);
+  $('insSkip').onclick = async () => {
+    busy(true);
+    try { S.settings = await api('/api/settings', { method: 'POST', body: { installed: true } }); } catch {}
+    box.classList.add('hidden');
   };
-  $('insSkip').onclick = () => finish({});
   box.classList.remove('hidden');
+}
+
+async function uninstallApp() {
+  if (!(await confirmBox(t('set.uninstallT')))) return;
+  try { await api('/api/uninstall', { method: 'POST' }); } catch { toast(t('err.save'), false); return; }
+  S.moving = true;
+  toast(t('set.uninstalled'));
+  setTimeout(() => { try { window.close(); } catch {} }, 2500);
 }
 
 boot();

@@ -7,9 +7,10 @@ import { SettingsStore } from './settings.js';
 import { Store } from './store.js';
 import { Monitor } from './monitor.js';
 import { App } from './server.js';
+import { confirmUninstall, stopInstance, uninstall } from './install.js';
 
 function parseArgs(argv) {
-  const o = { home: '', port: 47930, noBrowser: false, noTray: false, version: false };
+  const o = { home: '', port: 47930, noBrowser: false, noTray: false, version: false, uninstall: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--home') o.home = argv[++i];
@@ -17,6 +18,7 @@ function parseArgs(argv) {
     else if (a === '--no-browser' || a === '--background') o.noBrowser = true;
     else if (a === '--no-tray') o.noTray = true;
     else if (a === '--version') o.version = true;
+    else if (a === '--uninstall') o.uninstall = true;
   }
   return o;
 }
@@ -60,6 +62,14 @@ async function main() {
   if (args.version) { console.log(APP_NAME, APP_VERSION); return; }
   const paths = resolvePaths(args.home);
   startLogging(paths.logs);
+  if (args.uninstall) {
+    const lang = new SettingsStore(paths).get().language;
+    if (!(await confirmUninstall(lang))) return;
+    await stopInstance(paths.home);
+    await uninstall(paths);
+    setTimeout(() => process.exit(0), 300);
+    return;
+  }
   if (await reuseRunning(paths, args.noBrowser)) return;
   logf(`start ${APP_NAME} ${APP_VERSION} node ${process.version}`);
   const settings = new SettingsStore(paths);

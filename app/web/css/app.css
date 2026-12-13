@@ -534,3 +534,16 @@ textarea { font: inherit; color: inherit; }
 .install > .ibox > .hint { margin: 0; font-size: var(--fs-xs); color: var(--text-faint); }
 @keyframes insIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (max-width: 640px) { .install .btn-row .btn { flex: 1; } }
+.install .iopts { width: 100%; display: flex; flex-direction: column; gap: var(--sp-2); }
+.install .iopts[hidden], .install .ibox[hidden] { display: none; }
+.install .iopt { display: flex; align-items: flex-start; gap: var(--sp-3); width: 100%; padding: var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface); color: var(--text); text-align: left; font: inherit; cursor: pointer; transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease); }
+.install .iopt:hover { border-color: var(--text-faint); }
+.install .iopt.on { border-color: var(--orange); background: color-mix(in srgb, var(--orange) 9%, var(--surface)); }
+.install .iopt .rd { color: var(--text-faint); font-size: 22px; flex-shrink: 0; }
+.install .iopt.on .rd { color: var(--orange); }
+.install .iopt .rt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.install .iopt .rt .hint { font-size: var(--fs-xs); color: var(--text-muted); }
+.install .ipath { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); min-width: 0; }
+.install .ipath code { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; line-height: 1.5; font: 500 12px var(--font-mono); color: var(--text-muted); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 8px 10px; }
+.install .spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--orange); animation: insSpin 0.9s linear infinite; }
+@keyframes insSpin { to { transform: rotate(360deg); } }

@@ -4,6 +4,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { APP_NAME, APP_VERSION, logf, openFolder, dayKey, run, writeJSON } from './util.js';
 import { incidentsCSV, reportHTML, loadI18n } from './report.js';
+import { setShortcut, info as installInfo, installTo, launchAfterExit, uninstall, pickFolder } from './install.js';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -153,28 +154,8 @@ export class App {
     return this.store.incidents.filter(i => i.end >= from && i.start <= to).concat(this.monitor ? this.monitor.status().open.filter(o => !this.store.incidents.find(i => i.id === o.id)) : []);
   }
 
-  shortcutPath(kind) {
-    const test = process.env.LINEWATCH_SHORTCUTS;
-    if (test) return path.join(test, kind, 'Linewatch.lnk');
-    const programs = path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs');
-    if (kind === 'autostart') return path.join(programs, 'Startup', 'Linewatch.lnk');
-    if (kind === 'startMenu') return path.join(programs, 'Linewatch.lnk');
-    return null;
-  }
-
-  async setShortcut(kind, on) {
-    const q = s => String(s).replace(/'/g, "''");
-    const fixed = this.shortcutPath(kind);
-    const where = fixed ? `'${q(fixed)}'` : `(Join-Path ([Environment]::GetFolderPath('Desktop')) 'Linewatch.lnk')`;
-    const target = path.join(this.paths.install, 'Linewatch.cmd');
-    const icon = path.join(this.paths.assets, 'icon.ico');
-    const args = kind === 'autostart' ? '--background' : '';
-    const ps = on
-      ? `$p=${where};New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null;$s=(New-Object -ComObject WScript.Shell).CreateShortcut($p);$s.TargetPath='${q(target)}';$s.Arguments='${args}';$s.WorkingDirectory='${q(this.paths.install)}';$s.WindowStyle=7;$s.IconLocation='${q(icon)}';$s.Description='Linewatch';$s.Save();if(!(Test-Path $p)){exit 1}`
-      : `$p=${where};if(Test-Path $p){Remove-Item -LiteralPath $p -Force}`;
-    const r = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 15000 });
-    if (r.code !== 0) logf(`shortcut ${kind} ${on}: ${(r.err || r.out || '').slice(0, 200)}`);
-    return r.code === 0;
+  setShortcut(kind, on) {
+    return setShortcut(kind, on, this.paths.install);
   }
 
   async api(req, res, url) {
@@ -288,6 +269,44 @@ export class App {
       }
       if (Object.keys(failed).length) { next = this.settings.set(failed); return this.json(res, 500, { error: 'shortcut', settings: next }); }
       return this.json(res, 200, next);
+    }
+    if (p === '/api/install' && m === 'GET') return this.json(res, 200, await installInfo(this.paths));
+    if (p === '/api/install/pick' && m === 'POST') {
+      const body = await this.readBody(req, 4096) || {};
+      const title = this.settings.get().language === 'fr' ? 'Où installer Linewatch ?' : 'Where should Linewatch be installed?';
+      const picked = await pickFolder(body.start || '', title);
+      return this.json(res, 200, { path: picked });
+    }
+    if (p === '/api/install' && m === 'POST') {
+      const body = await this.readBody(req, 8192);
+      if (!body) return this.json(res, 400, { error: 'bad-request' });
+      const pick = {};
+      for (const k of ['desktopIcon', 'startMenu', 'autostart', 'keepRunning']) pick[k] = body[k] === true;
+      if (body.mode === 'copy') {
+        const s = this.settings.get();
+        let out;
+        try { out = await installTo(this.paths, body.target, Object.assign({ language: s.language, theme: s.theme }, pick), this.store); }
+        catch (e) { logf('install failed: ' + e.message); return this.json(res, 500, { error: e.message === 'same-folder' ? 'same-folder' : 'install' }); }
+        this.settings.set({ installed: true });
+        await launchAfterExit(out.target);
+        this.json(res, 200, { ok: true, moved: true, target: out.target, failed: out.failed });
+        setTimeout(() => this.onQuit(), 400);
+        return;
+      }
+      const before = this.settings.get();
+      let next = this.settings.set(Object.assign({ installed: true }, pick));
+      const failed = [];
+      for (const kind of ['autostart', 'desktopIcon', 'startMenu']) {
+        if (before[kind] !== next[kind] && !(await this.setShortcut(kind, next[kind]))) failed.push(kind);
+      }
+      if (failed.length) next = this.settings.set(Object.fromEntries(failed.map(k => [k, before[k]])));
+      return this.json(res, 200, { ok: true, moved: false, failed, settings: next });
+    }
+    if (p === '/api/uninstall' && m === 'POST') {
+      await uninstall(this.paths);
+      this.json(res, 200, { ok: true });
+      setTimeout(() => this.onQuit(), 400);
+      return;
     }
     if (p === '/api/clear' && m === 'POST') {
       this.store.clearAll();

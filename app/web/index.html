@@ -9,11 +9,21 @@
 </head>
 <body>
 <div class="install hidden" id="install">
-  <div class="ibox">
+  <div class="ibox" id="insMoving" hidden>
+    <img class="ilogo" src="/assets/icon.svg" alt="">
+    <h1 data-i18n="ins.moving"></h1>
+    <p class="isub" id="insMovingD"></p>
+    <div class="spin"></div>
+  </div>
+  <div class="ibox" id="insMain">
     <img class="ilogo" src="/assets/icon.svg" alt="">
     <h1 data-i18n="ins.title"></h1>
     <p class="isub" data-i18n="ins.sub"></p>
     <div class="seg" id="insLang"><button data-v="en">English</button><button data-v="fr">Français</button></div>
+    <div class="iopts" id="insOpts">
+      <button class="iopt on" data-mode="copy"><span class="ms rd">radio_button_checked</span><span class="rt"><b data-i18n="ins.copy"></b><span class="hint" id="insCopyD" data-i18n="ins.copyD"></span><span class="ipath"><code id="insPath"></code><span class="btn btn-sm btn-outline" id="insPick" role="button" tabindex="0"><span class="ms">folder_open</span><span data-i18n="ins.change"></span></span></span></span></button>
+      <button class="iopt" data-mode="here"><span class="ms rd">radio_button_unchecked</span><span class="rt"><b data-i18n="ins.here"></b><span class="hint" data-i18n="ins.hereD"></span></span></button>
+    </div>
     <div class="ilist">
         <label class="irow"><span class="ms">desktop_windows</span><span class="rt"><b data-i18n="ins.desktopIcon"></b><span class="hint" data-i18n="ins.desktopIconD"></span></span><span class="switch"><input type="checkbox" data-ins="desktopIcon" checked><span></span></span></label>
         <label class="irow"><span class="ms">apps</span><span class="rt"><b data-i18n="ins.startMenu"></b><span class="hint" data-i18n="ins.startMenuD"></span></span><span class="switch"><input type="checkbox" data-ins="startMenu" checked><span></span></span></label>
@@ -192,6 +202,7 @@
           <div class="row"><div class="rt"><b data-i18n="set.publicIp"></b><span class="hint" data-i18n="set.publicIpD"></span></div><label class="switch"><input type="checkbox" data-set="publicIp"><span></span></label></div>
           <div class="row"><div class="rt"><b data-i18n="set.trace"></b><span class="hint" data-i18n="set.traceD"></span></div><label class="switch"><input type="checkbox" data-set="traceOnOutage"><span></span></label></div>
           <div class="row"><div class="rt"><b data-i18n="set.splash"></b><span class="hint" data-i18n="set.splashD"></span></div><label class="switch"><input type="checkbox" data-set="showSplash"><span></span></label></div>
+          <div class="row"><div class="rt"><b data-i18n="set.uninstall"></b><span class="hint" data-i18n="set.uninstallD"></span></div><button class="btn btn-sm btn-danger" id="btnUninstall"><span class="ms">delete</span><span data-i18n="set.uninstallBtn"></span></button></div>
         </div>
         <div class="card set">
           <h3 data-i18n="set.detect">When to raise an incident</h3>
