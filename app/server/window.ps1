@@ -252,6 +252,8 @@ public class LwWindow : Form
         return GetSystemMetricsForDpi(33, dpi) + GetSystemMetricsForDpi(92, dpi);
     }
 
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+
     protected override void WndProc(ref Message m)
     {
         if (m.Msg == 0x83 && m.WParam != IntPtr.Zero)
@@ -260,7 +262,7 @@ public class LwWindow : Form
             int top = p.r0.T;
             base.WndProc(ref m);
             p = (NCCALC)Marshal.PtrToStructure(m.LParam, typeof(NCCALC));
-            p.r0.T = top + (WindowState == FormWindowState.Maximized ? Frame() : 0);
+            p.r0.T = top + (IsZoomed(Handle) ? Frame() : 0);
             Marshal.StructureToPtr(p, m.LParam, false);
             m.Result = IntPtr.Zero;
             return;

@@ -93,6 +93,11 @@ function Read-Info {
       $w = Get-CimInstance -Namespace root\wmi -ClassName MSPower_DeviceEnable -ErrorAction SilentlyContinue | Where-Object { $_.InstanceName -like ([string]$a.PnPDeviceID + '_*') } | Select-Object -First 1
       if ($w) { $pm = [ordered]@{ allowOff = $(if ($w.Enable) { 'Enabled' } else { 'Disabled' }); selective = ''; sleepOnDisconnect = '' } }
     }
+    $k = Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}' -ErrorAction SilentlyContinue | Where-Object { (Get-ItemProperty -LiteralPath $_.PSPath -Name NetCfgInstanceId -ErrorAction SilentlyContinue).NetCfgInstanceId -eq [string]$a.InterfaceGuid } | Select-Object -First 1
+    if ($k) {
+      $cap = (Get-ItemProperty -LiteralPath $k.PSPath -Name PnPCapabilities -ErrorAction SilentlyContinue).PnPCapabilities
+      if ($null -ne $cap -and ($cap -band 0x10)) { $pm = [ordered]@{ allowOff = 'Disabled'; selective = ''; sleepOnDisconnect = '' } }
+    }
     $svc = ''
     $wmi = Get-CimInstance Win32_NetworkAdapter -Filter ("GUID='" + $a.InterfaceGuid + "'") -ErrorAction SilentlyContinue
     if ($wmi) { $svc = [string]$wmi.ServiceName; if ($svc) { $services += $svc } }

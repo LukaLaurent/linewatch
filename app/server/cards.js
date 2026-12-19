@@ -66,6 +66,11 @@ if (-not $pm) {
   $w = Get-CimInstance -Namespace root\wmi -ClassName MSPower_DeviceEnable | Where-Object { $_.InstanceName -like ($id + '_*') } | Select-Object -First 1
   if ($w) { $pm = [ordered]@{ allowOff = $(if ($w.Enable) { 'Enabled' } else { 'Disabled' }) } }
 }
+$k = Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}' -ErrorAction SilentlyContinue | Where-Object { (Get-ItemProperty -LiteralPath $_.PSPath -Name NetCfgInstanceId -ErrorAction SilentlyContinue).NetCfgInstanceId -eq [string](Get-NetAdapter -Name $n).InterfaceGuid } | Select-Object -First 1
+if ($k) {
+  $cap = (Get-ItemProperty -LiteralPath $k.PSPath -Name PnPCapabilities -ErrorAction SilentlyContinue).PnPCapabilities
+  if ($null -ne $cap -and ($cap -band 0x10)) { $pm = [ordered]@{ allowOff = 'Disabled' } }
+}
 $plan = @([regex]::Matches(((powercfg /q SCHEME_CURRENT 19cbb8fa-5279-450e-9fac-8a3d5fedd0c1 12bbebe6-58d6-4636-95bb-3217ef867c1a) -join [char]10), ':\s*0x([0-9a-fA-F]+)\s*$', 'Multiline') | ForEach-Object { [Convert]::ToInt32($_.Groups[1].Value, 16) })
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 ConvertTo-Json -Depth 5 -Compress ([ordered]@{ props = $props; pm = $pm; plan = $plan })`;

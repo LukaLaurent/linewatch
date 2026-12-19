@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const APP_NAME = 'Linewatch';
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.2.1';
 
 export function resolvePaths(override) {
   const install = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
