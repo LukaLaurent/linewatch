@@ -41,11 +41,17 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force $stage, (Join-Path $stage 'app\node') | Out-Null
 $fw = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $wm = Join-Path $env:WINDIR 'System32\WinMetadata'
-$refs = 'System.dll', 'System.Core.dll',
+$winText = [IO.File]::ReadAllText((Join-Path $app 'server\window.ps1'))
+$winStart = $winText.IndexOf("@'") + 2
+$winSrc = Join-Path $out 'window.cs'
+[IO.File]::WriteAllText($winSrc, $winText.Substring($winStart, $winText.IndexOf("'@") - $winStart))
+$wv = Join-Path $app 'lib\webview2'
+$refs = 'System.dll', 'System.Core.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll',
+        (Join-Path $wv 'Microsoft.Web.WebView2.Core.dll'), (Join-Path $wv 'Microsoft.Web.WebView2.WinForms.dll'),
         (Join-Path $fw 'System.Runtime.dll'), (Join-Path $fw 'System.Runtime.WindowsRuntime.dll'),
         (Join-Path $wm 'Windows.ApplicationModel.winmd'), (Join-Path $wm 'Windows.Foundation.winmd')
 $exe = Join-Path $stage 'Linewatch.exe'
-& (Join-Path $fw 'csc.exe') /nologo /target:winexe /platform:x64 /optimize+ /langversion:5 /warn:4 "/out:$exe" "/win32icon:$(Join-Path $root 'assets\icon.ico')" ($refs | ForEach-Object { "/reference:$_" }) (Join-Path $store 'Launcher.cs')
+& (Join-Path $fw 'csc.exe') /nologo /target:winexe /platform:x64 /optimize+ /langversion:5 /warn:4 "/out:$exe" "/win32icon:$(Join-Path $root 'assets\icon.ico')" ($refs | ForEach-Object { "/reference:$_" }) (Join-Path $store 'Launcher.cs') $winSrc
 if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
 
 foreach ($d in 'server', 'web', 'lib') { Copy-Item (Join-Path $app $d) (Join-Path $stage "app\$d") -Recurse }

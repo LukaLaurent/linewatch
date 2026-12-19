@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const APP_NAME = 'Linewatch';
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.3.1';
 
 export function resolvePaths(override) {
   const install = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -125,7 +125,10 @@ function openHost(url, paths, fallback) {
     '-Url', url, '-Data', path.join(paths.data, 'window'), '-Lib', path.join(paths.install, 'app', 'lib', 'webview2'), '-Icon', path.join(paths.assets, 'icon.ico'), '-Theme', theme];
   try {
     const started = Date.now();
-    const c = spawn('powershell.exe', args, { stdio: 'ignore', windowsHide: true });
+    const host = process.env.LINEWATCH_HOST;
+    const c = host && fs.existsSync(host)
+      ? spawn(host, ['--window', url, path.join(paths.data, 'window'), path.join(paths.install, 'app', 'lib', 'webview2'), path.join(paths.assets, 'icon.ico'), theme], { stdio: 'ignore', windowsHide: true })
+      : spawn('powershell.exe', args, { stdio: 'ignore', windowsHide: true });
     if (!hostChild) hostChild = c;
     c.on('error', () => fallback());
     c.on('exit', code => {
