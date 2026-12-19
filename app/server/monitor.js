@@ -8,6 +8,9 @@ import { logf, run, dayKey, median, avg, jitterOf } from './util.js';
 import { classifyEvent, EVENT_LEVEL, wifiReason } from './events.js';
 import { diagnose } from './diagnose.js';
 import { healthChecks, cableAnalysis, adapterKind, capability, fmtSpeed } from './health.js';
+import { recommendFromInfo } from './cards.js';
+
+const EXCLUDED = new Set(['sleep', 'card_change']);
 
 const LIVE_MAX = 900;
 const TCP_TARGETS = [['1.1.1.1', 443], ['8.8.8.8', 443]];
@@ -89,10 +92,10 @@ export class Monitor {
     this.spawnSampler();
     this.timers.push(setInterval(() => this.dnsTick(), 1000));
     this.timers.push(setInterval(() => this.checkPublicIp(), 600000));
-    this.timers.push(setInterval(() => this.store.prune(this.settings.get().keepDays), 3600000));
+    this.timers.push(setInterval(() => this.store.prune(this.settings.get().keepDays, this.settings.get().incidentDays), 3600000));
     this.timers.push(setInterval(() => { if (this.lastTs && Date.now() - this.lastTs > 15000 && this.ready) this.emit({ type: 'stale' }); }, 5000));
     setTimeout(() => this.checkPublicIp(), 4000);
-    this.store.prune(this.settings.get().keepDays);
+    this.store.prune(this.settings.get().keepDays, this.settings.get().incidentDays);
   }
 
   stop() {
@@ -511,7 +514,7 @@ export class Monitor {
     const end = o.ongoing ? (this.lastTs || Date.now()) : o.end;
     return {
       id: o.id, kind: o.kind, start: o.start, end, dur: Math.max(1, Math.round((end - o.start) / 1000)), ongoing: o.ongoing, cut: !!o.cut,
-      layers: o.layers || {}, flaps: o.flaps || 0, metrics: o.metrics, ctx: o.ctx, trace: o.trace || null, cause: o.cause, evIds: o.evIds || [], excluded: !!(o.cause && o.cause.code === 'sleep')
+      layers: o.layers || {}, flaps: o.flaps || 0, metrics: o.metrics, ctx: o.ctx, trace: o.trace || null, cause: o.cause, evIds: o.evIds || [], excluded: !!(o.cause && EXCLUDED.has(o.cause.code))
     };
   }
 
@@ -525,6 +528,8 @@ export class Monitor {
     const ctx = Object.assign({}, o.ctx, { events: this.eventsFor(inc), errDelta: o.metrics.errs || 0, trace: o.trace, flapsHour: o.ctx.flapsHour || this.store.state.flaps.filter(f => f.ts >= o.start - 3600000).length });
     if (o.ctx.pubAfter && o.ctx.pubBefore && o.ctx.pubAfter !== o.ctx.pubBefore) ctx.publicIpChanged = true;
     if (this.lastGapEnd && Math.abs(o.start - this.lastGapEnd) < 60000) ctx.gap = true;
+    const oEnd = o.ongoing ? Date.now() : o.end;
+    if ((this.cardWindows || []).some(w => o.start <= w.to && oEnd >= w.from)) ctx.cardChange = true;
     o.cause = diagnose(inc, ctx);
     o.evIds = ctx.events.map(e => e.id);
   }
@@ -533,7 +538,7 @@ export class Monitor {
     const stored = this.store.incidents.find(i => i.id === pub.id);
     if (!stored || stored.ongoing) return;
     this.refreshDiagnosis(stored);
-    stored.excluded = stored.cause.code === 'sleep';
+    stored.excluded = EXCLUDED.has(stored.cause.code);
     this.store.saveIncident(stored);
     this.emit({ type: 'incident', incident: stored, updated: true });
   }
@@ -815,6 +820,16 @@ export class Monitor {
     };
   }
 
+  adapterById(id) {
+    const a = this.info && this.info.adapters.find(x => x.id === id);
+    return a ? { id: a.id, name: a.name, kind: adapterKind(a) } : null;
+  }
+
+  markCardChange(from, to) {
+    this.cardWindows = (this.cardWindows || []).filter(w => w.from !== from && w.to > Date.now() - 86400000);
+    this.cardWindows.push({ from, to });
+  }
+
   health() {
     const pid = this.primaryId;
     const lastTick = this.live[this.live.length - 1];
@@ -841,6 +856,7 @@ export class Monitor {
         speed: live && live.up ? live.sp : 0, capable: capability(a), fullDuplex: a.fullDuplex, mac: a.mac, mtu: a.mtu,
         driver: { version: a.driverVersion, date: a.driverDate, provider: a.driverProvider, file: a.driverFile },
         adv: a.adv, pm: a.pm, counters: this.counters[a.id] || null, flaps24: flaps[a.id] || 0, history: history[a.id] || {},
+        recs: recommendFromInfo(a, kind),
         cable: kind === 'ethernet' ? cableAnalysis(a, live && live.up ? live : null, history[a.id]) : null
       };
     });

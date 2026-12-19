@@ -1,7 +1,7 @@
 import { fmtSpeed } from './health.js';
 
 const SIDE = {
-  sleep: 'pc', driver_reset: 'pc', adapter_off: 'pc', power_saving: 'pc', dhcp: 'router', ip_conflict: 'lan',
+  sleep: 'pc', card_change: 'pc', driver_reset: 'pc', adapter_off: 'pc', power_saving: 'pc', dhcp: 'router', ip_conflict: 'lan',
   cable_pairs: 'cable', cable_fault: 'cable', unplugged: 'cable', duplex: 'cable',
   wifi_signal: 'wifi', wifi_drop: 'wifi', wifi_interference: 'wifi', wifi_roam: 'wifi',
   router_reboot: 'router', router_freeze: 'router', router_busy: 'router', router_dns: 'router',
@@ -36,6 +36,7 @@ export function diagnose(inc, ctx) {
   const dur = Math.round((inc.end - inc.start) / 1000);
   const common = [];
   if (ctx.errDelta > 0) common.push({ k: 'ev.errors', p: { n: ctx.errDelta } });
+  if (ctx.cardChange) c('card_change', 30, [{ k: 'ev.cardChange' }]);
 
   if (inc.kind === 'outage') {
     const sleeps = has(ev, 'sleep').concat(has(ev, 'resume'), has(ev, 'shutdown'), has(ev, 'boot'));

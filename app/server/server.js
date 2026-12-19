@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import crypto from 'node:crypto';
-import { APP_NAME, APP_VERSION, logf, openFolder, dayKey, run, writeJSON } from './util.js';
+import { APP_NAME, APP_VERSION, logf, openFolder, openWindow, dayKey, run, writeJSON } from './util.js';
 import { incidentsCSV, reportHTML, loadI18n } from './report.js';
+import { readCard, recommend, validChanges, applyCard } from './cards.js';
 import { setShortcut, info as installInfo, installTo, launchAfterExit, uninstall, pickFolder } from './install.js';
 
 const MIME = {
@@ -188,6 +189,12 @@ export class App {
       const to = Number(url.searchParams.get('to')) || Date.now() + 86400000;
       return this.json(res, 200, this.incidentsIn(from, to).sort((a, b) => b.start - a.start));
     }
+    if (p === '/api/incidents/clear' && m === 'POST') {
+      const n = this.store.clearIncidents();
+      this.dayCache.clear();
+      logf('incidents cleared: ' + n);
+      return this.json(res, 200, { ok: true, removed: n });
+    }
     const im = p.match(/^\/api\/incidents\/([a-z0-9]+)$/);
     if (im) {
       const id = im[1];
@@ -230,6 +237,27 @@ export class App {
       return this.json(res, 200, out);
     }
     if (p === '/api/health') return this.json(res, 200, mon.health());
+    if (p === '/api/card') {
+      const q = m === 'POST' ? (await this.readBody(req, 65536)) || {} : { id: url.searchParams.get('id') };
+      const ad = mon.adapterById(q.id);
+      if (!ad) return this.json(res, 404, { error: 'not-found' });
+      const card = await readCard(ad.name);
+      if (!card) return this.json(res, 500, { error: 'read' });
+      const recs = recommend(card.props, card.pm, ad.kind, card.plan);
+      if (m !== 'POST') return this.json(res, 200, Object.assign({ id: ad.id, name: ad.name, kind: ad.kind, recs }, card));
+      const list = Array.isArray(q.changes) ? q.changes : [];
+      const changes = validChanges(card, list);
+      const plan = ad.kind === 'wifi' && list.some(c => c && c.kw === '#plan');
+      if (!changes.length && !plan) return this.json(res, 400, { error: 'nothing' });
+      const from = Date.now();
+      mon.markCardChange(from, from + 180000);
+      logf('card change ' + ad.name + ': ' + changes.map(c => c.kw + '=' + c.value).join(', ') + (plan ? ' +plan' : ''));
+      const r = await applyCard(this.paths, ad.name, changes, plan);
+      mon.markCardChange(from, Date.now() + 45000);
+      logf('card change result ' + JSON.stringify(r));
+      if (!r.cancelled) setTimeout(() => mon.restartSampler(), 3000);
+      return this.json(res, r.ok || r.cancelled ? 200 : 500, r);
+    }
     if (p === '/api/export') {
       const fmt = url.searchParams.get('format') || 'html';
       const days = Math.min(365, Number(url.searchParams.get('days')) || 7);
@@ -263,6 +291,7 @@ export class App {
       let next;
       try { next = this.settings.set(body); } catch (e) { logf('settings save: ' + e.message); return this.json(res, 500, { error: 'save' }); }
       if (before.targets.join(',') !== next.targets.join(',')) mon.restartSampler();
+      if (before.incidentDays !== next.incidentDays) { this.store.prune(next.keepDays, next.incidentDays); this.dayCache.clear(); }
       const failed = {};
       for (const kind of ['autostart', 'desktopIcon', 'startMenu']) {
         if (before[kind] !== next[kind] && !(await this.setShortcut(kind, next[kind]))) failed[kind] = before[kind];
@@ -318,6 +347,10 @@ export class App {
     if (p === '/api/open' && m === 'POST') {
       const target = url.searchParams.get('what') === 'data' ? this.paths.data : this.paths.logs;
       if (!openFolder(target)) return this.json(res, 500, { error: 'open' });
+      return this.json(res, 200, { ok: true });
+    }
+    if (p === '/api/window' && m === 'POST') {
+      openWindow(`http://127.0.0.1:${this.port}/?t=${this.token}`, this.paths);
       return this.json(res, 200, { ok: true });
     }
     if (p === '/api/quit' && m === 'POST') {

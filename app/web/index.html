@@ -46,9 +46,13 @@
 </div>
 
 <div class="app">
-  <header class="bar">
+  <header class="titlebar" id="titlebar">
     <div class="brand"><img src="/assets/icon.svg" alt=""><span class="word">Linewatch</span></div>
-    <nav class="tabs" id="tabs">
+    <div class="spacer"></div>
+    <div class="pill" id="statusPill"><i></i><span id="statusText"></span></div>
+    <div class="winbtns" id="winbtns"><button data-win="min" data-i18n-title="win.min"><span class="ms">remove</span></button><button data-win="max" data-i18n-title="win.max"><span class="ms" id="maxIcon">crop_square</span></button><button class="close" data-win="close" data-i18n-title="win.close"><span class="ms">close</span></button></div>
+  </header>
+  <nav class="tabs" id="tabs">
       <button class="tab on" data-view="live"><span class="ms">monitor_heart</span><span class="lbl" data-i18n="tab.live">Live</span></button>
       <button class="tab" data-view="incidents"><span class="ms">report</span><span class="lbl" data-i18n="tab.incidents">Incidents</span><span class="count hidden" id="incCount"></span></button>
       <button class="tab" data-view="history"><span class="ms">calendar_month</span><span class="lbl" data-i18n="tab.history">History</span></button>
@@ -56,10 +60,7 @@
       <button class="tab" data-view="health"><span class="ms">stethoscope</span><span class="lbl" data-i18n="tab.health">Health</span><span class="count warn hidden" id="healthCount"></span></button>
       <button class="tab" data-view="settings"><span class="ms">settings</span><span class="lbl" data-i18n="tab.settings">Settings</span></button>
       <button class="tab" data-view="about"><span class="ms">info</span><span class="lbl" data-i18n="tab.about">About</span></button>
-    </nav>
-    <div class="spacer"></div>
-    <div class="pill" id="statusPill"><i></i><span id="statusText"></span></div>
-  </header>
+  </nav>
 
   <main class="views">
     <section class="view on" id="view-live">
@@ -111,7 +112,10 @@
           <div class="list-head">
             <h2 data-i18n="inc.title">Incidents</h2>
             <div class="chips" id="incFilters"></div>
-            <label class="check"><span class="switch"><input type="checkbox" id="incSleep"><span></span></span><span data-i18n="inc.showSleep">Show sleep</span></label>
+            <div class="list-tools">
+              <label class="check"><span class="switch"><input type="checkbox" id="incSleep"><span></span></span><span data-i18n="inc.showSleep">Show sleep</span></label>
+              <button class="btn btn-ghost btn-sm" id="incClear"><span class="ms">delete_sweep</span><span data-i18n="inc.clear"></span></button>
+            </div>
           </div>
           <div class="inc-list" id="incList"></div>
         </div>
@@ -210,6 +214,8 @@
           <div class="row"><div class="rt"><b data-i18n="set.loss"></b></div><div class="num"><input class="input" type="number" min="1" max="50" data-num="lossPercent"><span data-i18n="set.lossUnit"></span></div></div>
           <div class="row"><div class="rt"><b data-i18n="set.latency"></b></div><div class="num"><input class="input" type="number" min="20" max="2000" data-num="latencyMs"><span data-i18n="set.latencyUnit"></span></div></div>
           <div class="row"><div class="rt"><b data-i18n="set.keep"></b></div><div class="num"><input class="input" type="number" min="3" max="365" data-num="keepDays"><span data-i18n="set.keepUnit"></span></div></div>
+          <div class="row"><div class="rt"><b data-i18n="set.incDays"></b><span class="hint" data-i18n="set.incDaysD"></span></div>
+            <select class="select sel-sm" id="incDays"><option value="0" data-i18n="set.incNever"></option><option value="1" data-i18n="set.inc1"></option><option value="7" data-i18n="set.inc7"></option><option value="30" data-i18n="set.inc30"></option><option value="90" data-i18n="set.inc90"></option></select></div>
         </div>
         <div class="card set">
           <h3 data-i18n="set.probes">What Linewatch tests</h3>
@@ -251,8 +257,7 @@
               <li><span class="ms">receipt_long</span><span data-i18n="about.w4"></span></li>
             </ul>
           </div>
-          <div class="credit" data-i18n="about.by">Made by NovaFox</div>
-          <div class="nova"><span class="fx" id="aboutNova"></span><span data-i18n="about.powered">Powered by Nova</span></div>
+          <a class="nova-link" href="https://novafox.fr" target="_blank" rel="noopener"><span class="fx" id="aboutNova"></span><span><b>NovaFox</b><small data-i18n="about.more"></small></span></a>
           <button class="btn btn-ghost btn-sm" id="quitBtn"><span class="ms">power_settings_new</span><span data-i18n="about.quit">Quit Linewatch</span></button>
         </div>
       </div>
@@ -262,6 +267,7 @@
 
 <div class="toast" id="toast"></div>
 <div class="modal hidden" id="modal"><div class="modal-box"><div class="modal-fox" id="modalNova"></div><p id="modalText"></p><div class="btn-row end"><button class="btn btn-ghost btn-sm" id="modalNo" data-i18n="btn.cancel">Cancel</button><button class="btn btn-primary btn-sm" id="modalYes" data-i18n="btn.confirm">Confirm</button></div></div></div>
+<div class="modal hidden" id="cardModal"><div class="sheet" id="cardSheet"></div></div>
 <div class="tip hidden" id="tip"></div>
 
 <script src="/js/i18n.js"></script>

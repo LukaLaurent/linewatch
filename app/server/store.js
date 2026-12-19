@@ -76,10 +76,11 @@ export class Store {
     } catch { return []; }
   }
 
-  prune(keepDays) {
+  prune(keepDays, incidentDays) {
     const limit = Date.now() - keepDays * 86400000;
+    const incLimit = incidentDays ? Math.max(limit, Date.now() - incidentDays * 86400000) : limit;
     const before = this.incidents.length;
-    this.incidents = this.incidents.filter(x => (x.end || x.start) >= limit || x.ongoing);
+    this.incidents = this.incidents.filter(x => (x.end || x.start) >= incLimit || x.ongoing);
     if (this.incidents.length !== before) this.dirty.inc = true;
     const jb = this.journal.length;
     this.journal = this.journal.filter(x => x.ts >= limit);
@@ -91,6 +92,14 @@ export class Store {
     for (const d of this.days()) {
       if (d < cut) try { fs.unlinkSync(path.join(this.paths.days, d + '.jsonl')); } catch {}
     }
+  }
+
+  clearIncidents() {
+    const before = this.incidents.length;
+    this.incidents = this.incidents.filter(x => x.ongoing);
+    this.dirty.inc = true;
+    this.flush();
+    return before - this.incidents.length;
   }
 
   clearAll() {

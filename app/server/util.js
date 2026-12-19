@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const APP_NAME = 'Linewatch';
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 
 export function resolvePaths(override) {
   const install = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -100,7 +100,49 @@ function browserCandidates() {
   return out;
 }
 
+function webviewReady(paths) {
+  const lib = path.join(paths.install, 'app', 'lib', 'webview2');
+  if (!fs.existsSync(path.join(lib, 'Microsoft.Web.WebView2.WinForms.dll'))) return false;
+  const roots = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, process.env.LOCALAPPDATA].filter(Boolean);
+  return roots.some(r => {
+    try { return fs.readdirSync(path.join(r, 'Microsoft', 'EdgeWebView', 'Application')).some(n => /^\d+\./.test(n)); } catch { return false; }
+  });
+}
+
+let hostChild = null;
+
+export function closeWindow() {
+  if (hostChild) try { hostChild.kill(); } catch {}
+  hostChild = null;
+}
+
+function openHost(url, paths, fallback) {
+  let theme = 'system';
+  try { theme = JSON.parse(fs.readFileSync(path.join(paths.data, 'settings.json'), 'utf8')).theme || 'system'; } catch {}
+  const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-STA', '-WindowStyle', 'Hidden', '-File', path.join(paths.server, 'window.ps1'),
+    '-Url', url, '-Data', path.join(paths.data, 'window'), '-Lib', path.join(paths.install, 'app', 'lib', 'webview2'), '-Icon', path.join(paths.assets, 'icon.ico'), '-Theme', theme];
+  try {
+    const started = Date.now();
+    const c = spawn('powershell.exe', args, { stdio: 'ignore', windowsHide: true });
+    if (!hostChild) hostChild = c;
+    c.on('error', () => fallback());
+    c.on('exit', code => {
+      if (hostChild === c) hostChild = null;
+      if (code && Date.now() - started < 30000) { logf('window host failed code=' + code); fallback(); }
+    });
+    c.unref();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function openWindow(url, paths) {
+  if (process.env.LINEWATCH_BROWSER !== '1' && webviewReady(paths) && openHost(url, paths, () => openBrowser(url, paths))) return true;
+  return openBrowser(url, paths);
+}
+
+function openBrowser(url, paths) {
   const profile = path.join(paths.data, 'window');
   for (const b of browserCandidates()) {
     const args = ['--app=' + url, '--user-data-dir=' + profile, '--window-size=1360,900', '--no-first-run', '--no-default-browser-check'];

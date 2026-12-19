@@ -44,6 +44,7 @@ $quitItem = $menu.Items.Add('Quit Linewatch')
 $tray.ContextMenuStrip = $menu
 
 function Open-Window {
+  try { [void](Call-Api '/api/window' 'POST'); return } catch {}
   $argList = @((Join-Path $serverDir "main.js"))
   if ($DataHome) { $argList += @("--home", $DataHome) }
   Start-Process -FilePath 'node' -ArgumentList ($argList | ForEach-Object { '"' + $_ + '"' }) -WindowStyle Hidden

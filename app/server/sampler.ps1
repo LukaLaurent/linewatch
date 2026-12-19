@@ -89,7 +89,10 @@ function Read-Info {
     try {
       $p = Get-NetAdapterPowerManagement -Name $a.Name -ErrorAction Stop
       $pm = [ordered]@{ allowOff = [string]$p.AllowComputerToTurnOffDevice; selective = [string]$p.SelectiveSuspend; sleepOnDisconnect = [string]$p.DeviceSleepOnDisconnect }
-    } catch {}
+    } catch {
+      $w = Get-CimInstance -Namespace root\wmi -ClassName MSPower_DeviceEnable -ErrorAction SilentlyContinue | Where-Object { $_.InstanceName -like ([string]$a.PnPDeviceID + '_*') } | Select-Object -First 1
+      if ($w) { $pm = [ordered]@{ allowOff = $(if ($w.Enable) { 'Enabled' } else { 'Disabled' }); selective = ''; sleepOnDisconnect = '' } }
+    }
     $svc = ''
     $wmi = Get-CimInstance Win32_NetworkAdapter -Filter ("GUID='" + $a.InterfaceGuid + "'") -ErrorAction SilentlyContinue
     if ($wmi) { $svc = [string]$wmi.ServiceName; if ($svc) { $services += $svc } }

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { APP_NAME, APP_VERSION, resolvePaths, startLogging, logf, openWindow } from './util.js';
+import { APP_NAME, APP_VERSION, resolvePaths, startLogging, logf, openWindow, closeWindow } from './util.js';
 import { SettingsStore } from './settings.js';
 import { Store } from './store.js';
 import { Monitor } from './monitor.js';
@@ -41,8 +41,20 @@ async function reuseRunning(paths, noBrowser) {
   if (!s.port || !s.token || !(await hello(s.port))) return false;
   const url = `http://127.0.0.1:${s.port}/?t=${s.token}`;
   console.log(`${APP_NAME} is already running: ${url}`);
-  if (!noBrowser) openWindow(url, paths);
+  if (!noBrowser && !(await askWindow(s.port, s.token))) openWindow(url, paths);
   return true;
+}
+
+function askWindow(port, token) {
+  return new Promise(resolve => {
+    const req = http.request({ host: '127.0.0.1', port, path: '/api/window', method: 'POST', timeout: 3000, headers: { 'X-Token': token, 'X-LW': '1', 'Content-Length': 0 } }, res => {
+      res.resume();
+      res.on('end', () => resolve(res.statusCode === 200));
+    });
+    req.on('timeout', () => req.destroy());
+    req.on('error', () => resolve(false));
+    req.end();
+  });
 }
 
 function startTray(paths, app) {
@@ -99,6 +111,7 @@ async function main() {
     monitor.stop();
     app.shutdown();
     if (tray) try { tray.kill(); } catch {}
+    closeWindow();
     logf('exit');
     setTimeout(() => process.exit(0), 600).unref();
   };

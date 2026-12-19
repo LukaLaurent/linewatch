@@ -33,6 +33,9 @@ function applyI18n() {
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
   for (const el of document.querySelectorAll('[data-i18n-ph]')) el.placeholder = t(el.dataset.i18nPh);
   for (const el of document.querySelectorAll('[data-i18n-title]')) { el.title = t(el.dataset.i18nTitle); el.setAttribute('aria-label', el.title); }
+  for (const b of document.querySelectorAll('.tab')) b.title = b.querySelector('.lbl').textContent;
+  if (S.version) $('aboutVersion').textContent = t('about.version', { v: S.version });
+  fitTabs();
 }
 
 function applyTheme() {
@@ -40,6 +43,25 @@ function applyTheme() {
   if (th === 'system') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', th);
   for (const c of Object.values(S.charts)) c.draw();
+  const dark = th === 'dark' || (th === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  hostSend(dark ? 'dark' : 'light');
+}
+
+const HOST = window.chrome && window.chrome.webview ? window.chrome.webview : null;
+if (HOST) document.body.classList.add('framed');
+
+function hostSend(m) {
+  if (HOST) try { HOST.postMessage(m); } catch {}
+}
+
+function initHost() {
+  if (!HOST) return;
+  document.body.classList.add('framed');
+  HOST.addEventListener('message', e => { $('maxIcon').textContent = e.data === 'max' ? 'filter_none' : 'crop_square'; });
+  $('winbtns').addEventListener('click', e => { const b = e.target.closest('[data-win]'); if (b) hostSend(b.dataset.win); });
+  $('titlebar').addEventListener('dblclick', e => { if (!e.target.closest('button')) hostSend('max'); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.settings) applyTheme(); });
+  hostSend('state');
 }
 
 async function api(path, opts) {
@@ -719,7 +741,117 @@ function adapterCard(a) {
   const adv = Object.values(a.adv || {}).map(p => `<span class="tag" title="${esc(p.name)}">${esc(p.name)}: ${esc(p.display)}</span>`).join('');
   return `<div class="card adc"><h3><span class="ms">${a.kind === 'wifi' ? 'wifi' : 'settings_ethernet'}</span>${esc(a.name)} ${st} ${a.primary ? `<span class="badge b-orange">${esc(t('card.primary'))}</span>` : ''}</h3><div class="sub">${esc(a.desc)}</div>
     <dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>
-    ${adv ? `<div class="label" style="margin-top:16px">${esc(t('card.settings'))}</div><div class="adv-list">${adv}</div>` : ''}</div>`;
+    ${adv ? `<div class="label" style="margin-top:16px">${esc(t('card.settings'))}</div><div class="adv-list">${adv}</div>` : ''}
+    ${a.status === 'Disabled' ? '' : `<div class="card-act ${a.recs && a.recs.length ? 'warn' : 'ok'}"><span class="ms fill">${a.recs && a.recs.length ? 'bolt' : 'verified'}</span><span class="tx">${esc(a.recs && a.recs.length ? t('card.recCount', { n: a.recs.length }) : t('card.recNone'))}</span>
+      <div class="btns">${a.recs && a.recs.length ? `<button class="btn btn-primary btn-sm" data-card-rec="${esc(a.id)}"><span class="ms">auto_fix_high</span><span>${esc(t('card.recBtn'))}</span></button>` : ''}<button class="btn btn-outline btn-sm" data-card-edit="${esc(a.id)}"><span class="ms">tune</span><span>${esc(t('card.edit'))}</span></button></div></div>`}</div>`;
+}
+
+const CARD = { data: null, edits: {}, busy: false };
+
+function cardOpen(html) {
+  $('cardSheet').innerHTML = html;
+  $('cardModal').classList.remove('hidden');
+}
+
+function cardClose() {
+  if (CARD.busy) return;
+  $('cardModal').classList.add('hidden');
+  CARD.data = null;
+  CARD.edits = {};
+}
+
+function sheetHead(title, sub) {
+  return `<div class="sheet-head"><div><h3>${esc(title)}</h3>${sub ? `<p class="muted">${esc(sub)}</p>` : ''}</div><button class="btn btn-ghost btn-sm btn-icon" data-card-close data-tip="${esc(t('btn.close'))}"><span class="ms">close</span></button></div>`;
+}
+
+async function cardLoad(id) {
+  const name = (S.health && S.health.adapters.find(a => a.id === id) || {}).name || '';
+  cardOpen(sheetHead(t('card.title', { name })) + `<div class="sheet-wait"><div class="spin"></div><p class="muted">${esc(t('card.loading'))}</p></div>`);
+  try { CARD.data = await api('/api/card?id=' + encodeURIComponent(id)); }
+  catch { CARD.data = null; cardOpen(sheetHead(t('card.title', { name })) + `<div class="sheet-wait"><div class="fox">${nova('oops')}</div><p>${esc(t('card.readFail'))}</p></div>`); return null; }
+  CARD.edits = {};
+  return CARD.data;
+}
+
+function recLine(r) {
+  if (r.kw === '#pm') return t('rec.pm');
+  if (r.kw === '#plan') return t('rec.plan');
+  return t(r.why, { name: r.name, to: r.display, from: r.from });
+}
+
+async function cardRec(id) {
+  const d = await cardLoad(id);
+  if (!d) return;
+  if (!d.recs.length) {
+    cardOpen(sheetHead(t('card.recTitle'), d.name) + `<div class="sheet-wait"><div class="fox">${nova('happy')}</div><p>${esc(t('card.recDone'))}</p></div><div class="sheet-foot"><button class="btn btn-primary btn-sm" data-card-close>${esc(t('btn.close'))}</button></div>`);
+    return;
+  }
+  cardOpen(sheetHead(t('card.recTitle'), d.name) + `<div class="sheet-body"><p>${esc(t('card.recIntro'))}</p><ul class="rec-list">${d.recs.map(r => `<li><span class="ms">check_circle</span><span>${esc(recLine(r))}</span></li>`).join('')}</ul><p class="note"><span class="ms">info</span><span>${esc(t('card.recNote'))}</span></p></div>
+    <div class="sheet-foot"><button class="btn btn-ghost btn-sm" data-card-close>${esc(t('btn.cancel'))}</button><button class="btn btn-primary" data-card-apply="rec"><span class="ms">auto_fix_high</span><span>${esc(t('card.applyRec'))}</span></button></div>`);
+}
+
+function propControl(p) {
+  const v = p.kw in CARD.edits ? CARD.edits[p.kw] : p.value;
+  if (p.valid.length) return `<select class="select sel-sm" data-prop="${esc(p.kw)}">${p.valid.map((x, i) => `<option value="${esc(x)}" ${x === v ? 'selected' : ''}>${esc(p.validDisplay[i] || x)}</option>`).join('')}</select>`;
+  if (!p.locked) return `<input class="input num-in" type="number" data-prop="${esc(p.kw)}" value="${esc(v)}" ${p.min != null ? `min="${p.min}"` : ''} ${p.max != null ? `max="${p.max}"` : ''} ${p.step ? `step="${p.step}"` : ''}>`;
+  return `<span class="mono faint">${esc(p.display || p.value || '-')}</span>`;
+}
+
+async function cardEdit(id) {
+  const d = await cardLoad(id);
+  if (d) renderCardEdit();
+}
+
+function renderCardEdit() {
+  const d = CARD.data;
+  const recOf = kw => d.recs.find(r => r.kw === kw);
+  const props = d.props.slice().sort((a, b) => (recOf(b.kw) ? 1 : 0) - (recOf(a.kw) ? 1 : 0) || a.name.localeCompare(b.name));
+  const rows = [];
+  if (d.pm) {
+    const on = '#pm' in CARD.edits ? CARD.edits['#pm'] === 'on' : /enabled|true/i.test(d.pm.allowOff);
+    const r = recOf('#pm');
+    rows.push(`<div class="prow ${r ? 'rec' : ''}"><div class="rt"><b>${esc(t('card.pm'))}</b>${r ? `<small>${esc(t('card.recommended', { v: t('card.off') }))}</small>` : ''}</div><label class="switch"><input type="checkbox" data-pm ${on ? 'checked' : ''}><span></span></label></div>`);
+  }
+  for (const p of props) {
+    const r = recOf(p.kw);
+    rows.push(`<div class="prow ${r ? 'rec' : ''}"><div class="rt"><b>${esc(p.name)}</b>${r ? `<small>${esc(t('card.recommended', { v: r.display }))}</small>` : ''}</div>${propControl(p)}</div>`);
+  }
+  const n = Object.keys(CARD.edits).length;
+  cardOpen(sheetHead(t('card.title', { name: d.name }), t('card.sub')) + `<div class="sheet-body">${d.recs.length ? `<div class="rec-box"><span class="ms fill">bolt</span><span>${esc(t('card.recCount', { n: d.recs.length }))}</span><button class="btn btn-primary btn-sm" data-card-apply="rec"><span class="ms">auto_fix_high</span><span>${esc(t('card.recBtn'))}</span></button></div>` : ''}<div class="props">${rows.join('')}</div></div>
+    <div class="sheet-foot"><button class="btn btn-ghost btn-sm" data-card-close>${esc(t('btn.cancel'))}</button><button class="btn btn-primary btn-sm" data-card-apply="edits" ${n ? '' : 'disabled'}><span class="ms">check</span><span>${esc(n ? t('card.applyN', { n }) : t('card.apply'))}</span></button></div>`);
+}
+
+function cardEditChange(el) {
+  const d = CARD.data;
+  if (!d) return;
+  if (el.matches('[data-pm]')) {
+    const orig = /enabled|true/i.test(d.pm.allowOff);
+    if (el.checked === orig) delete CARD.edits['#pm']; else CARD.edits['#pm'] = el.checked ? 'on' : 'off';
+  } else {
+    const p = d.props.find(x => x.kw === el.dataset.prop);
+    if (!p) return;
+    if (el.value === p.value || el.value === '') delete CARD.edits[p.kw]; else CARD.edits[p.kw] = el.value;
+  }
+  const n = Object.keys(CARD.edits).length;
+  const b = document.querySelector('[data-card-apply="edits"]');
+  if (b) { b.disabled = !n; b.lastElementChild.textContent = n ? t('card.applyN', { n }) : t('card.apply'); }
+}
+
+async function cardApply(mode, btn) {
+  const d = CARD.data;
+  if (!d || CARD.busy) return;
+  const changes = mode === 'rec' ? d.recs.map(r => ({ kw: r.kw, value: r.value })) : Object.entries(CARD.edits).map(([kw, value]) => ({ kw, value }));
+  if (!changes.length) return;
+  CARD.busy = true;
+  for (const b of document.querySelectorAll('#cardSheet button')) b.disabled = true;
+  btn.innerHTML = `<span class="spin sm"></span><span>${esc(t('card.applying'))}</span>`;
+  let r = null;
+  try { r = await api('/api/card', { method: 'POST', body: { id: d.id, changes } }); } catch (e) { r = e.body || { ok: false }; }
+  CARD.busy = false;
+  if (r.cancelled) { toast(t('card.cancelled'), false); cardClose(); return; }
+  toast(t(r.ok ? 'card.applied' : 'card.failed'), !!r.ok);
+  cardClose();
+  setTimeout(() => { if (S.view === 'health') loadHealth().catch(() => {}); }, 9000);
 }
 
 function renderSettings() {
@@ -728,6 +860,7 @@ function renderSettings() {
   for (const b of $('segTheme').children) b.classList.toggle('on', b.dataset.v === s.theme);
   for (const el of document.querySelectorAll('[data-set]')) el.checked = !!s[el.dataset.set];
   for (const el of document.querySelectorAll('[data-num]')) if (document.activeElement !== el) el.value = s[el.dataset.num];
+  $('incDays').value = String(s.incidentDays || 0);
   if (document.activeElement !== $('setTargets')) $('setTargets').value = s.targets.join('\n');
   if (document.activeElement !== $('setDns')) $('setDns').value = s.dnsNames.join('\n');
 }
@@ -798,7 +931,15 @@ function connect() {
   };
 }
 
+function fitTabs() {
+  const n = $('tabs');
+  n.classList.remove('compact');
+  if (n.scrollWidth > n.clientWidth + 1) n.classList.add('compact');
+}
+
 function bind() {
+  initHost();
+  new ResizeObserver(fitTabs).observe($('tabs'));
   $('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) setView(b.dataset.view); });
   document.addEventListener('click', e => {
     const inc = e.target.closest('[data-inc]');
@@ -813,6 +954,16 @@ function bind() {
   document.addEventListener('mouseout', e => { if (e.target.closest('[data-tip]')) hideTip(); });
   $('incFilters').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { S.incFilter = c.dataset.f; renderIncidents(); } });
   $('incSleep').addEventListener('change', renderIncidents);
+  $('incClear').onclick = async () => {
+    if (!(await confirmBox(t('inc.clearConfirm')))) return;
+    try { await api('/api/incidents/clear', { method: 'POST' }); } catch { toast(t('err.save'), false); return; }
+    S.incSel = null;
+    document.querySelector('.split').classList.remove('detail-open');
+    await loadIncidents();
+    renderIncDetailEmpty();
+    toast(t('inc.cleared'));
+  };
+  $('incDays').onchange = e => saveSettings({ incidentDays: Number(e.target.value) });
   $('jrFilters').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { S.jrFilter = c.dataset.g; S.jrLimit = 200; renderJournal(); } });
   $('jrList').addEventListener('click', e => { const c = e.target.closest('small.clamp'); if (c) c.classList.toggle('open'); });
   $('btnUninstall').onclick = uninstallApp;
@@ -821,6 +972,20 @@ function bind() {
   $('dayNext').onclick = () => { const d = new Date(S.day + 'T12:00:00'); d.setDate(d.getDate() + 1); if (dayKey(d.getTime()) <= dayKey(Date.now())) loadDay(dayKey(d.getTime())); };
   $('dayToday').onclick = () => loadDay(dayKey(Date.now()));
   $('hcRefresh').onclick = () => loadHealth();
+  $('hcAdapters').addEventListener('click', e => {
+    const ed = e.target.closest('[data-card-edit]');
+    if (ed) cardEdit(ed.dataset.cardEdit);
+    const rc = e.target.closest('[data-card-rec]');
+    if (rc) cardRec(rc.dataset.cardRec);
+  });
+  $('cardModal').addEventListener('click', e => {
+    if (e.target === $('cardModal') || e.target.closest('[data-card-close]')) return cardClose();
+    const ap = e.target.closest('[data-card-apply]');
+    if (ap) cardApply(ap.dataset.cardApply, ap);
+  });
+  $('cardModal').addEventListener('change', e => { if (e.target.matches('[data-prop], [data-pm]')) cardEditChange(e.target); });
+  $('cardModal').addEventListener('input', e => { if (e.target.matches('input[data-prop]')) cardEditChange(e.target); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cardModal').classList.contains('hidden')) cardClose(); });
   $('segLang').addEventListener('click', e => { const b = e.target.closest('button'); if (b) saveSettings({ language: b.dataset.v }, true); });
   $('segTheme').addEventListener('click', e => { const b = e.target.closest('button'); if (b) saveSettings({ theme: b.dataset.v }, true); });
   for (const el of document.querySelectorAll('[data-set]')) el.addEventListener('change', () => saveSettings({ [el.dataset.set]: el.checked }));
@@ -846,7 +1011,7 @@ function bind() {
   $('quitBtn').onclick = async () => {
     if (!(await confirmBox(t('about.quitConfirm')))) return;
     await api('/api/quit', { method: 'POST' }).catch(() => {});
-    setTimeout(() => window.close(), 300);
+    setTimeout(() => { hostSend('close'); window.close(); }, 300);
   };
   setInterval(() => { if (S.view === 'live') renderHero(); }, 5000);
   window.addEventListener('resize', () => { if (S.view === 'history' && S.dayData) drawStrip(S.dayData.buckets, S.dayData.start); });
@@ -862,7 +1027,7 @@ async function boot() {
   S.startedAt = st.startedAt;
   applyI18n();
   applyTheme();
-  $('aboutVersion').textContent = 'v' + st.version;
+  $('aboutVersion').textContent = t('about.version', { v: st.version });
   $('aboutNova').innerHTML = nova('default');
   if (S.settings.showSplash && !sessionStorage.getItem('lwSplash')) {
     sessionStorage.setItem('lwSplash', '1');
@@ -897,7 +1062,7 @@ async function showInstall() {
     const upd = inf.installed && target.toLowerCase() === inf.installed.toLowerCase();
     $('insOpts').querySelector('[data-mode=copy] b').textContent = t(upd ? 'ins.update' : 'ins.copy');
     $('insCopyD').textContent = t(upd ? 'ins.updateD' : 'ins.copyD');
-    $('insPath').textContent = target;
+    $('insPath').innerHTML = target.split('\\').map(esc).join('\\<wbr>');
     $('insPath').title = target;
   };
   paint();
