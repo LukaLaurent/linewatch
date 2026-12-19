@@ -729,14 +729,14 @@ function cableCard(a) {
 function adapterCard(a) {
   const st = a.status === 'Disabled' ? `<span class="badge b-grey">${esc(t('card.disabled'))}</span>` : a.up ? `<span class="badge b-ok dot">${esc(a.speed ? fmtSpeed(a.speed) : t('st.ok'))}</span>` : `<span class="badge b-grey">${esc(t('card.down'))}</span>`;
   const rows = [
-    [t('card.driver'), `${a.driver.version || '-'} · ${a.driver.date || '-'}<br><small class="faint">${esc(a.driver.provider || '')} ${esc(a.driver.file || '')}</small>`],
+    [t('card.driver'), `<span class="nw">${esc(a.driver.version || '-')}</span> · <span class="nw">${esc(a.driver.date || '-')}</span><br><small class="faint">${esc(a.driver.provider || '')} ${esc(a.driver.file || '')}</small>`],
     [t('card.capable'), a.capable ? fmtSpeed(a.capable) : '-'],
     [t('card.duplex'), a.fullDuplex ? t('card.full') : t('card.half')]
   ];
   if (a.history && a.history.maxSpeed) rows.push([t('card.best'), fmtSpeed(a.history.maxSpeed)]);
   if (a.counters) rows.push([t('card.counters'), `${t('card.packets', { n: a.counters.pkts.toLocaleString(locale()) })} · ${t('card.errs', { n: a.counters.errs })} · ${t('card.disc', { n: a.counters.disc })}`]);
   if (a.kind === 'ethernet') rows.push([t('card.flaps'), String(a.flaps24)]);
-  if (a.pm) rows.push([t('card.power'), esc(a.pm.allowOff)]);
+  if (a.pm) rows.push([t('card.power'), /enabled|true/i.test(a.pm.allowOff) ? t('card.yes') : /disabled|false/i.test(a.pm.allowOff) ? t('card.no') : esc(a.pm.allowOff)]);
   if (a.mtu) rows.push([t('card.mtu'), String(a.mtu)]);
   const adv = Object.values(a.adv || {}).map(p => `<span class="tag" title="${esc(p.name)}">${esc(p.name)}: ${esc(p.display)}</span>`).join('');
   return `<div class="card adc"><h3><span class="ms">${a.kind === 'wifi' ? 'wifi' : 'settings_ethernet'}</span>${esc(a.name)} ${st} ${a.primary ? `<span class="badge b-orange">${esc(t('card.primary'))}</span>` : ''}</h3><div class="sub">${esc(a.desc)}</div>
@@ -1037,6 +1037,8 @@ async function boot() {
   }
   initCharts();
   bind();
+  if (S.settings.store) document.querySelector('[data-set="startMenu"]').closest('.row').style.display = 'none';
+  if (S.settings.store) $('btnUninstall').closest('.row').style.display = 'none';
   if (!S.settings.installed) showInstall();
   renderLive();
   drawLiveCharts();

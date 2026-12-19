@@ -30,7 +30,37 @@ export function shortcutFile(kind) {
   return null;
 }
 
+function storeExe(root) {
+  return path.join(root, 'Linewatch.exe');
+}
+
+export async function storeStartup(root) {
+  const r = await run(storeExe(root), ['--startup', 'get'], { timeout: 15000 });
+  return /on/.test(r.out || '') ? true : /off/.test(r.out || '') ? false : null;
+}
+
+async function storeShortcut(kind, on, root) {
+  if (kind === 'startMenu') return true;
+  if (kind === 'autostart') {
+    const r = await run(storeExe(root), ['--startup', on ? 'on' : 'off'], { timeout: 60000 });
+    if (r.code !== 0) logf('store startup ' + on + ': ' + r.code + ' ' + (r.out || '').slice(0, 200));
+    return r.code === 0;
+  }
+  const local = path.join(process.env.LOCALAPPDATA || '', 'Packages', process.env.LINEWATCH_PFN, 'LocalState');
+  const icon = path.join(local, 'icon.ico');
+  try { fs.mkdirSync(local, { recursive: true }); fs.copyFileSync(path.join(root, 'assets', 'icon.ico'), icon); } catch {}
+  const where = `(Join-Path ([Environment]::GetFolderPath('Desktop')) 'Linewatch.lnk')`;
+  const target = path.join(SYS, '..', 'explorer.exe');
+  const ps = on
+    ? `$p=${where};$s=(New-Object -ComObject WScript.Shell).CreateShortcut($p);$s.TargetPath='${q(path.resolve(target))}';$s.Arguments='shell:AppsFolder\\${q(process.env.LINEWATCH_PFN)}!Linewatch';$s.IconLocation='${q(icon)}';$s.Description='Linewatch';$s.Save();if(!(Test-Path $p)){exit 1}`
+    : `$p=${where};if(Test-Path $p){Remove-Item -LiteralPath $p -Force}`;
+  const r = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 15000 });
+  if (r.code !== 0) logf(`shortcut ${kind} ${on}: ${(r.out || '').slice(0, 200)}`);
+  return r.code === 0;
+}
+
 export async function setShortcut(kind, on, root) {
+  if (process.env.LINEWATCH_PFN) return storeShortcut(kind, on, root);
   const fixed = shortcutFile(kind);
   const where = fixed ? `'${q(fixed)}'` : `(Join-Path ([Environment]::GetFolderPath('Desktop')) 'Linewatch.lnk')`;
   const target = path.join(root, 'Linewatch.cmd');

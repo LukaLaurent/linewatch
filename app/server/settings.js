@@ -68,6 +68,7 @@ function sanitize(v) {
 export class SettingsStore {
   constructor(paths) {
     this.file = path.join(paths.data, 'settings.json');
+    this.store = !!paths.store;
     this.value = sanitize();
     try {
       this.value = sanitize(JSON.parse(fs.readFileSync(this.file, 'utf8')));
@@ -77,7 +78,9 @@ export class SettingsStore {
   }
 
   get() {
-    return JSON.parse(JSON.stringify(this.value));
+    const v = JSON.parse(JSON.stringify(this.value));
+    if (this.store) Object.assign(v, { installed: true, startMenu: true, store: true });
+    return v;
   }
 
   set(v) {

@@ -331,6 +331,7 @@ export class App {
       if (failed.length) next = this.settings.set(Object.fromEntries(failed.map(k => [k, before[k]])));
       return this.json(res, 200, { ok: true, moved: false, failed, settings: next });
     }
+    if (p === '/api/uninstall' && m === 'POST' && this.paths.store) return this.json(res, 400, { error: 'store' });
     if (p === '/api/uninstall' && m === 'POST') {
       await uninstall(this.paths);
       this.settings.set({ installed: false, desktopIcon: false, startMenu: false, autostart: false });

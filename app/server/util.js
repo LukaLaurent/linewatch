@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const APP_NAME = 'Linewatch';
-export const APP_VERSION = '1.2.1';
+export const APP_VERSION = '1.3.0';
 
 export function resolvePaths(override) {
   const install = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -17,7 +17,9 @@ export function resolvePaths(override) {
     days: path.join(home, 'data', 'days'),
     web: path.join(install, 'app', 'web'),
     server: path.join(install, 'app', 'server'),
-    assets: path.join(install, 'assets')
+    assets: path.join(install, 'assets'),
+    pfn: process.env.LINEWATCH_PFN || '',
+    store: !!process.env.LINEWATCH_PFN
   };
   for (const d of [p.data, p.logs, p.days]) fs.mkdirSync(d, { recursive: true });
   return p;

@@ -7,7 +7,7 @@ import { SettingsStore } from './settings.js';
 import { Store } from './store.js';
 import { Monitor } from './monitor.js';
 import { App } from './server.js';
-import { confirmUninstall, stopInstance, uninstall } from './install.js';
+import { confirmUninstall, stopInstance, uninstall, storeStartup } from './install.js';
 
 function parseArgs(argv) {
   const o = { home: '', port: 47930, noBrowser: false, noTray: false, version: false, uninstall: false };
@@ -85,6 +85,7 @@ async function main() {
   if (await reuseRunning(paths, args.noBrowser)) return;
   logf(`start ${APP_NAME} ${APP_VERSION} node ${process.version}`);
   const settings = new SettingsStore(paths);
+  if (paths.store) storeStartup(paths.install).then(on => { if (on !== null && on !== settings.get().autostart) settings.set({ autostart: on }); }).catch(() => {});
   const store = new Store(paths);
   const app = new App(paths, settings, store);
   const monitor = new Monitor(paths, settings, store, ev => app.broadcast(ev));
