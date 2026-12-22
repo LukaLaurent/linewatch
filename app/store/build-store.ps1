@@ -7,7 +7,6 @@ $tools = Join-Path $root 'data\tools'
 $out = Join-Path $root 'data\store'
 $stage = Join-Path $out 'stage'
 $sdkVersion = '10.0.28000.3231'
-$nodeVersion = 'v26.15.1'
 New-Item -ItemType Directory -Force $tools, $out | Out-Null
 
 $sdk = Join-Path $tools "sdk-$sdkVersion"
@@ -21,17 +20,7 @@ $makeappx = Get-ChildItem $sdk -Recurse -Filter makeappx.exe | Where-Object { $_
 $makepri = Get-ChildItem $sdk -Recurse -Filter makepri.exe | Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
 $signtool = Get-ChildItem $sdk -Recurse -Filter signtool.exe | Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
 
-$nodeDir = Join-Path $tools "node-$nodeVersion-win-x64"
-if (-not (Test-Path (Join-Path $nodeDir 'node.exe'))) {
-    $zip = Join-Path $tools "node-$nodeVersion-win-x64.zip"
-    Invoke-WebRequest "https://nodejs.org/dist/$nodeVersion/node-$nodeVersion-win-x64.zip" -OutFile $zip -UseBasicParsing
-    $sums = (Invoke-WebRequest "https://nodejs.org/dist/$nodeVersion/SHASUMS256.txt" -UseBasicParsing).Content
-    $want = ($sums -split "`n" | Where-Object { $_ -match "node-$nodeVersion-win-x64\.zip$" }) -replace '\s.*$', ''
-    if (-not $want -or (Get-FileHash $zip -Algorithm SHA256).Hash -ne $want.Trim().ToUpper()) { Remove-Item $zip; throw 'Node.js download does not match its checksum' }
-    Expand-Archive $zip $tools -Force
-    Remove-Item $zip
-}
-if ((Get-AuthenticodeSignature (Join-Path $nodeDir 'node.exe')).Status -ne 'Valid') { throw 'node.exe is not signed' }
+. (Join-Path $store 'get-node.ps1')
 
 $utilText = [IO.File]::ReadAllText((Join-Path $app 'server\util.js'))
 if ($utilText -notmatch "APP_VERSION = '(\d+)\.(\d+)\.(\d+)'") { throw 'No version' }

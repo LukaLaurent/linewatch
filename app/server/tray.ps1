@@ -47,7 +47,9 @@ function Open-Window {
   try { [void](Call-Api '/api/window' 'POST'); return } catch {}
   $argList = @((Join-Path $serverDir "main.js"))
   if ($DataHome) { $argList += @("--home", $DataHome) }
-  Start-Process -FilePath 'node' -ArgumentList ($argList | ForEach-Object { '"' + $_ + '"' }) -WindowStyle Hidden
+  $node = Join-Path (Split-Path -Parent $serverDir) 'node\node.exe'
+  if (-not (Test-Path -LiteralPath $node)) { $node = 'node' }
+  Start-Process -FilePath $node -ArgumentList ($argList | ForEach-Object { '"' + $_ + '"' }) -WindowStyle Hidden
 }
 
 function Call-Api([string]$path, [string]$method = 'GET') {
