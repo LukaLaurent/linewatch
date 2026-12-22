@@ -1,4 +1,9 @@
 @echo off
+if not exist "%~dp0app\server\main.js" (
+  echo Extract the whole zip first, then open Linewatch.cmd from the extracted folder.
+  pause
+  exit /b 1
+)
 set "LWNODE=%~dp0app\node\node.exe"
 if exist "%LWNODE%" goto start
 set "LWNODE=node"
@@ -10,4 +15,10 @@ if errorlevel 1 (
   exit /b 1
 )
 :start
+"%LWNODE%" --version >nul 2>nul && goto run
+echo Windows could not start Node.js, which Linewatch needs.
+echo It may be blocked by Windows Security or by your antivirus: "%LWNODE%"
+pause
+exit /b 1
+:run
 start "" "%SystemRoot%\System32\conhost.exe" --headless "%LWNODE%" "%~dp0app\server\main.js" %*

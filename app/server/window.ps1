@@ -16,8 +16,8 @@ $arch = switch ($env:PROCESSOR_ARCHITECTURE) { 'ARM64' { 'arm64' } 'x86' { 'x86'
 $core = Join-Path $Lib 'Microsoft.Web.WebView2.Core.dll'
 $wf = Join-Path $Lib 'Microsoft.Web.WebView2.WinForms.dll'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-[void][Reflection.Assembly]::LoadFrom($core)
-[void][Reflection.Assembly]::LoadFrom($wf)
+[void][Reflection.Assembly]::UnsafeLoadFrom($core)
+[void][Reflection.Assembly]::UnsafeLoadFrom($wf)
 
 $src = @'
 using System;

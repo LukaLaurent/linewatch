@@ -30,6 +30,12 @@ export function shortcutFile(kind) {
   return null;
 }
 
+function launcher(root, args) {
+  const node = path.join(root, 'app', 'node', 'node.exe');
+  if (!fs.existsSync(node)) return { file: path.join(root, 'Linewatch.cmd'), args };
+  return { file: path.join(SYS, 'conhost.exe'), args: `--headless "${node}" "${path.join(root, 'app', 'server', 'main.js')}"${args ? ' ' + args : ''}` };
+}
+
 function storeExe(root) {
   return path.join(root, 'Linewatch.exe');
 }
@@ -63,11 +69,10 @@ export async function setShortcut(kind, on, root) {
   if (process.env.LINEWATCH_PFN) return storeShortcut(kind, on, root);
   const fixed = shortcutFile(kind);
   const where = fixed ? `'${q(fixed)}'` : `(Join-Path ([Environment]::GetFolderPath('Desktop')) 'Linewatch.lnk')`;
-  const target = path.join(root, 'Linewatch.cmd');
   const icon = path.join(root, 'assets', 'icon.ico');
-  const args = kind === 'autostart' ? '--background' : '';
+  const start = launcher(root, kind === 'autostart' ? '--background' : '');
   const ps = on
-    ? `$p=${where};New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null;$s=(New-Object -ComObject WScript.Shell).CreateShortcut($p);$s.TargetPath='${q(target)}';$s.Arguments='${args}';$s.WorkingDirectory='${q(root)}';$s.WindowStyle=7;$s.IconLocation='${q(icon)}';$s.Description='Linewatch';$s.Save();if(!(Test-Path $p)){exit 1}`
+    ? `$p=${where};New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null;$s=(New-Object -ComObject WScript.Shell).CreateShortcut($p);$s.TargetPath='${q(start.file)}';$s.Arguments='${q(start.args)}';$s.WorkingDirectory='${q(root)}';$s.WindowStyle=7;$s.IconLocation='${q(icon)}';$s.Description='Linewatch';$s.Save();if(!(Test-Path $p)){exit 1}`
     : `$p=${where};if(Test-Path $p){Remove-Item -LiteralPath $p -Force}`;
   const r = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 15000 });
   if (r.code !== 0) logf(`shortcut ${kind} ${on}: ${(r.out || '').slice(0, 200)}`);
@@ -133,7 +138,8 @@ export async function stopInstance(home) {
 
 async function register(target) {
   const ico = path.join(target, 'assets', 'icon.ico');
-  const uninstall = `"${path.join(SYS, 'conhost.exe')}" --headless "${path.join(SYS, 'cmd.exe')}" /c ""${path.join(target, 'Linewatch.cmd')}" --uninstall"`;
+  const start = launcher(target, '--uninstall');
+  const uninstall = start.file.endsWith('.exe') ? `"${start.file}" ${start.args}` : `"${path.join(SYS, 'conhost.exe')}" --headless "${path.join(SYS, 'cmd.exe')}" /c ""${path.join(target, 'Linewatch.cmd')}" --uninstall"`;
   const values = { DisplayName: APP_NAME, DisplayVersion: APP_VERSION, Publisher: 'NovaFox', DisplayIcon: ico, InstallLocation: target, UninstallString: uninstall };
   const t = testDir();
   if (t) {
@@ -190,8 +196,8 @@ async function startOutside(ps) {
 }
 
 export function launchAfterExit(target) {
-  const cmd = path.join(target, 'Linewatch.cmd');
-  return startOutside(`try { Wait-Process -Id ${process.pid} -Timeout 30 } catch { }; Start-Sleep -Milliseconds 400; Start-Process -FilePath '${q(cmd)}' -WorkingDirectory '${q(target)}' -WindowStyle Hidden`);
+  const start = launcher(target, '');
+  return startOutside(`try { Wait-Process -Id ${process.pid} -Timeout 30 } catch { }; Start-Sleep -Milliseconds 400; Start-Process -FilePath '${q(start.file)}'${start.args ? ` -ArgumentList '${q(start.args)}'` : ''} -WorkingDirectory '${q(target)}' -WindowStyle Hidden`);
 }
 
 export async function uninstall(paths) {

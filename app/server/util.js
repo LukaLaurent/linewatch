@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const APP_NAME = 'Linewatch';
-export const APP_VERSION = '1.3.2';
+export const APP_VERSION = '1.3.3';
 
 export function resolvePaths(override) {
   const install = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -127,13 +127,16 @@ function openHost(url, paths, fallback) {
     const started = Date.now();
     const host = process.env.LINEWATCH_HOST;
     const c = host && fs.existsSync(host)
-      ? spawn(host, ['--window', url, path.join(paths.data, 'window'), path.join(paths.install, 'app', 'lib', 'webview2'), path.join(paths.assets, 'icon.ico'), theme], { stdio: 'ignore', windowsHide: true })
-      : spawn('powershell.exe', args, { stdio: 'ignore', windowsHide: true });
+      ? spawn(host, ['--window', url, path.join(paths.data, 'window'), path.join(paths.install, 'app', 'lib', 'webview2'), path.join(paths.assets, 'icon.ico'), theme], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true })
+      : spawn('powershell.exe', args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+    let err = '';
+    c.stderr.on('data', d => { if (err.length < 2000) err += d.toString('latin1'); });
+    c.stderr.unref();
     if (!hostChild) hostChild = c;
     c.on('error', () => fallback());
-    c.on('exit', code => {
+    c.on('close', code => {
       if (hostChild === c) hostChild = null;
-      if (code && Date.now() - started < 30000) { logf('window host failed code=' + code); fallback(); }
+      if (code && Date.now() - started < 30000) { logf('window host failed code=' + code + ' ' + err.replace(/\s+/g, ' ').slice(0, 600)); fallback(); }
     });
     c.unref();
     return true;
@@ -148,12 +151,18 @@ export function openWindow(url, paths) {
 }
 
 function openBrowser(url, paths) {
+  logf('opening in the browser');
   const profile = path.join(paths.data, 'window');
   for (const b of browserCandidates()) {
     const args = ['--app=' + url, '--user-data-dir=' + profile, '--window-size=1360,900', '--no-first-run', '--no-default-browser-check'];
     if (detached(b, args)) return true;
   }
   return detached('explorer.exe', [url]);
+}
+
+export function showError(text) {
+  const q = s => String(s).replace(/'/g, "''");
+  return run('powershell.exe', ['-NoProfile', '-NonInteractive', '-STA', '-Command', `Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show('${q(text)}', 'Linewatch', 'OK', 'Error')`]);
 }
 
 export function openFolder(p) {

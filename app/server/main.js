@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { APP_NAME, APP_VERSION, resolvePaths, startLogging, logf, openWindow, closeWindow } from './util.js';
+import { APP_NAME, APP_VERSION, resolvePaths, startLogging, logf, openWindow, closeWindow, showError } from './util.js';
 import { SettingsStore } from './settings.js';
 import { Store } from './store.js';
 import { Monitor } from './monitor.js';
@@ -97,6 +97,7 @@ async function main() {
     logf('server error: ' + e.message);
     console.error(`${APP_NAME}: could not start the local server, see logs`);
     process.exitCode = 1;
+    if (!args.noBrowser) await showError('Linewatch could not start: ' + e.message);
     return;
   }
   monitor.start();
@@ -123,4 +124,9 @@ async function main() {
   process.on('unhandledRejection', e => logf('unhandled: ' + (e && e.stack || e)));
 }
 
-main();
+main().catch(async e => {
+  logf('start failed: ' + (e && e.stack || e));
+  process.exitCode = 1;
+  if (!process.argv.includes('--background') && !process.argv.includes('--no-browser')) await showError('Linewatch could not start: ' + (e && e.message || e));
+  process.exit(1);
+});
